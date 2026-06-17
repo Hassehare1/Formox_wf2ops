@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Formox – WF2OPS Lagerrapport</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --kat:  #2563EB;
+  --mix:  #059669;
+  --ker:  #D97706;
+  --voc:  #DC2626;
+  --bip:  #7C3AED;
+  --bg:   #F1F5F9;
+  --card: #FFFFFF;
+  --bdr:  #E2E8F0;
+  --txt:  #1E293B;
+  --mut:  #64748B;
+  --hdr:  #0F172A;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--txt);font-size:14px;min-height:100vh}
+
+/* HEADER */
+header{background:var(--hdr);color:#fff;padding:14px 28px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+header h1{font-size:17px;font-weight:700;letter-spacing:-.3px}
+header p{font-size:12px;color:#94A3B8;margin-top:2px}
+#sdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#EF4444;margin-right:5px;vertical-align:middle;transition:background .3s}
+#sdot.ok{background:#10B981}
+#connect-btn{background:#3B82F6;color:#fff;border:none;padding:8px 18px;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap}
+#connect-btn:hover{background:#2563EB}
+
+/* LAYOUT */
+.wrap{padding:22px 28px;max-width:1500px;margin:0 auto}
+
+/* MONTH TABS */
+.mtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px}
+.mtab{padding:5px 16px;border-radius:20px;border:1.5px solid var(--bdr);background:var(--card);cursor:pointer;font-size:13px;color:var(--mut);font-weight:500;transition:all .15s}
+.mtab.active{background:var(--hdr);color:#fff;border-color:var(--hdr)}
+.mtab:hover:not(.active){border-color:#CBD5E1}
+
+/* KPI */
+.krow{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:14px;margin-bottom:18px}
+.kcard{background:var(--card);border:1.5px solid var(--bdr);border-top:3px solid var(--acc,#CBD5E1);border-radius:10px;padding:14px 16px}
+.klbl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--mut)}
+.kval{font-size:26px;font-weight:800;line-height:1.1;margin:5px 0 3px;letter-spacing:-.5px}
+.kunit{font-size:11px;color:var(--mut)}
+.kdelta{font-size:11px;margin-top:4px}
+.kdelta.up{color:#059669}.kdelta.dn{color:#DC2626}
+
+/* CHARTS */
+.crow{display:grid;grid-template-columns:310px 1fr;gap:14px;margin-bottom:18px}
+@media(max-width:900px){.crow{grid-template-columns:1fr}}
+.ccard{background:var(--card);border:1.5px solid var(--bdr);border-radius:10px;padding:16px}
+.ctitle{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);margin-bottom:14px}
+.cwrap{position:relative;height:250px}
+
+/* TABLES */
+.tcard{background:var(--card);border:1.5px solid var(--bdr);border-radius:10px;padding:16px;margin-bottom:18px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:8px 12px;border-bottom:2px solid var(--bdr);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);white-space:nowrap}
+td{padding:8px 12px;border-bottom:1px solid var(--bdr);vertical-align:middle}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.tot td{font-weight:700;background:#F8FAFC}
+tr:last-child td{border-bottom:none}
+
+/* GROUP HEADERS in detail table */
+.grp-hdr td{background:#F8FAFC;font-weight:700;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);border-top:2px solid var(--bdr)}
+
+/* BADGE */
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;flex-shrink:0;vertical-align:middle}
+
+/* COLLAPSIBLE */
+.togbtn{cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--card);border:1.5px solid var(--bdr);border-radius:10px;font-size:12px;font-weight:600;color:var(--mut);user-select:none;margin-bottom:4px}
+.togbtn:hover{background:#F8FAFC}
+.chev{transition:transform .2s}
+.chev.open{transform:rotate(90deg)}
+.togbody{display:none}
+.togbody.open{display:block}
+
+/* RATIO TABLE */
+.ratio-section{margin-top:8px}
+.ratio-note{font-size:11px;color:var(--mut);margin-top:8px;font-style:italic}
+.warn{color:#D97706;font-weight:600}
+
+/* EMPTY */
+.empty{text-align:center;padding:80px 20px;color:var(--mut)}
+.empty .ico{font-size:52px;margin-bottom:16px}
+.empty h2{font-size:20px;color:var(--txt);margin-bottom:8px;font-weight:700}
+.empty p{font-size:14px;line-height:1.7;max-width:420px;margin:0 auto}
+
+/* UNMAPPED */
+.unmap{font-size:12px;color:var(--mut);margin-top:8px;padding:8px 12px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:6px}
+
+.footer{font-size:11px;color:var(--mut);text-align:center;padding:14px;border-top:1px solid var(--bdr)}
+code{font-size:11px;background:#F1F5F9;padding:1px 5px;border-radius:3px;font-family:monospace}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Formox — WF2OPS Lagerrapport</h1>
+    <p><span id="sdot"></span><span id="stxt">Ingen mapp ansluten – klicka på knappen till höger</span></p>
+  </div>
+  <button id="refresh-btn" onclick="refreshFolder()" style="display:none;background:#374151;color:#fff;border:none;padding:8px 14px;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600;margin-right:8px">🔄 Uppdatera</button>
+  <button id="connect-btn" onclick="connectFolder()">📂 Öppna datamapp</button>
+</header>
+
+<div class="wrap"><div id="app"></div></div>
+<div class="footer" id="ftr" style="display:none">Formox WF2OPS Lagerrapport · Datakälla: wf2ops_*.txt · Kräver Chrome eller Edge</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// KATEGORI-MAPPNING
+// ═══════════════════════════════════════════════════════════════
+const CAT_MAP = {
+  'FFWADA':'Biprodukter','FFWADB':'Biprodukter','FFWADC':'Biprodukter',
+  'FFWADD':'Biprodukter','FFWADE':'Biprodukter','IFWPACK':'Biprodukter',
+  'IFFWDRY':'Biprodukter','FFXNET2':'Biprodukter',
+  'FFXCDS':'Keramik','FFXCKB60':'Keramik','FFXDKA1000':'Keramik',
+  'FFXDKA60':'Keramik','FFXUKAA4SC03':'Keramik',
+  'FFXEKA50':'Katalysator','FFXFKA50':'Katalysator','FFXGKA50':'Katalysator',
+  'FFXGKB50':'Katalysator','FFXHKA50':'Katalysator','FFXIKA50':'Katalysator',
+  'FFXJKA50':'Katalysator','FFXJKC50':'Katalysator','FFXJKD50':'Katalysator',
+  'FFXKKA50':'Katalysator','FFXNKA50':'Katalysator',
+  'FFXSGF50':'Mix','FFXSGG50':'Mix','FFXSHA50':'Mix','FFXSIG50':'Mix',
+  'FFXSJD50':'Mix','FFXSJE50':'Mix','FFXSJF50':'Mix','FFXSJG50':'Mix',
+  'FFXSJH50':'Mix','FFXSJI50':'Mix','FFXSJJ50':'Mix','FFXSJK50':'Mix',
+  'FFXTKA40':'VOC','FFXTKB40':'VOC',
+};
+
+// ═══════════════════════════════════════════════════════════════
+// PURE CAT-RATIO (andel ren katalysator per ton)
+// Verifiera Mix-värdena mot mappningstabellen – bekräftade märks (✓)
+// ═══════════════════════════════════════════════════════════════
+const PURE_CAT = {
+  // Katalysator – 100 % ren
+  'FFXEKA50':1.000,'FFXFKA50':1.000,'FFXGKA50':1.000,'FFXGKB50':1.000,
+  'FFXHKA50':1.000,'FFXIKA50':1.000,'FFXJKA50':1.000,'FFXJKC50':1.000,
+  'FFXJKD50':1.000,'FFXKKA50':1.000,'FFXNKA50':1.000,
+  // Mix – andel ren kat (bekräftad mot mappningstabell)
+  'FFXSJD50':0.416,   // KH-44L Mix D  ✓ 41.6%
+  'FFXSJE50':0.465,   // KH-44L Mix E  ✓ 46.5%
+  'FFXSJF50':0.515,   // KH-44L Mix F  ✓ 51.5%
+  'FFXSJG50':0.566,   // KH-44L Mix G  ✓ 56.6%
+  'FFXSJH50':0.618,   // KH-44L Mix H  ✓ 61.8%
+  'FFXSJI50':0.670,   // KH-44L Mix I  ✓ 67.0%
+  'FFXSJJ50':0.723,   // KH-44L Mix J  ✓ 72.3%
+  'FFXSJK50':0.777,   // KH-44L Mix K  ✓ 77.7%
+  'FFXSGF50':0.550,   // KH-26L Mix    ✓ 55.0%
+  'FFXSGG50':0.563,   // Mix           ✓ 56.3%
+  'FFXSHA50':0.481,   // LPS Mix       ✓ 48.1%
+  'FFXSIG50':0.553,   // KH-44 Mix     ✓ 55.3%
+  // VOC – ren katalysator (100%)
+  'FFXTKA40':1.000,   // PPt-47        ✓ 100.0%
+  'FFXTKB40':1.000,   // PPd-47        ✓ 100.0%
+  // Keramik & Biprodukter – ingen ren kat
+  'FFXCDS':0,'FFXCKB60':0,'FFXDKA1000':0,'FFXDKA60':0,'FFXUKAA4SC03':0,
+  'FFWADA':0,'FFWADB':0,'FFWADC':0,'FFWADD':0,'FFWADE':0,'IFWPACK':0,'FFXNET2':0,
+};
+
+// Vilka Mix-ratios som ej bekräftats
+const UNCONFIRMED = new Set(); // Alla ratios bekräftade mot mappningstabell
+
+const CATEGORIES = ['Katalysator','Mix','Keramik','VOC','Biprodukter'];
+const CS = {
+  Katalysator:{c:'#2563EB',lbl:'Katalysator (ren)'},
+  Mix:        {c:'#059669',lbl:'Mix (förbrukad/blandad)'},
+  Keramik:    {c:'#D97706',lbl:'Keramik / Ringar'},
+  VOC:        {c:'#DC2626',lbl:'VOC (PPt/PPd-47)'},
+  Biprodukter:{c:'#7C3AED',lbl:'Biprodukter'},
+  Övrigt:     {c:'#94A3B8',lbl:'Övrigt (ej mappat)'},
+};
+
+const MONTH_ORD = ['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'];
+const MONTH_LBL = {jan:'Jan',feb:'Feb',mar:'Mar',apr:'Apr',maj:'Maj',jun:'Jun',
+                   jul:'Jul',aug:'Aug',sep:'Sep',okt:'Okt',nov:'Nov',dec:'Dec'};
+// English → Swedish month aliases (e.g. wf2ops_oct.txt, wf2ops_may.txt)
+const MONTH_ALIAS = {may:'maj',oct:'okt'};
+
+// ═══════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════
+let S = {months:{},sel:null,yr:null};
+let cPie=null,cTrend=null,cPureCat=null;
+
+// ═══════════════════════════════════════════════════════════════
+// FOLDER ACCESS
+// ═══════════════════════════════════════════════════════════════
+async function refreshFolder(){
+  if(!dirHandle){connectFolder();return}
+  await loadDir(dirHandle);
+}
+
+async function connectFolder(){
+  if(!window.showDirectoryPicker){alert('Kräver Chrome eller Edge (v86+).');return}
+  try{
+    const dh=await window.showDirectoryPicker({mode:'read'});
+    dirHandle=dh;
+    await loadDir(dh);
+    try{const db=await idbOpen();await idbPut(db,dh,'dir')}catch(e){}
+  }catch(e){if(e.name!=='AbortError')console.error(e)}
+}
+
+async function loadDir(dh){
+  const found=[];
+  for await(const[name,fh]of dh.entries()){
+    if(fh.kind==='file'&&name.toLowerCase().endsWith('.txt')&&name.toLowerCase().startsWith('wf2ops_'))
+      found.push({name,fh});
+  }
+  if(!found.length){setSt('Inga wf2ops_*.txt hittades i mappen',false);return}
+  S.months={};
+  for(const{name,fh}of found){
+    const key=mkKey(name);if(!key)continue;
+    const txt=await(await fh.getFile()).text();
+    const rows=parseFile(txt);
+    S.months[key]={rows,agg:aggregate(rows),file:name};
+  }
+  const sorted=sortMo();
+  if(!sorted.length){setSt('Inga giltiga månadsnycklar i filnamnen',false);return}
+  S.sel=sorted[sorted.length-1];
+  const years=allYears();
+  S.yr=years.length?years[years.length-1]:null;
+  setSt(`✓ ${found.length} fil(er) laddade: ${sorted.join(', ')}`,true);
+  document.getElementById('refresh-btn').style.display='';
+  document.getElementById('ftr').style.display='';
+  render();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PARSE
+// ═══════════════════════════════════════════════════════════════
+function pn(s){return parseFloat((s||'').trim().replace(/\s/g,'').replace(',','.'))||0}
+
+function mkKey(name){
+  // Supports: wf2ops_sep_2025.txt (new), wf2ops_sep25.txt (old), wf2ops_sep.txt (no year)
+  const m=name.match(/wf2ops_([a-zäåö]+)(?:_(\d{4})|(\d{2,4}))?\.txt$/i);
+  if(!m)return null;
+  const raw=m[1].toLowerCase();
+  const mo=MONTH_ALIAS[raw]||raw;
+  const lbl=MONTH_LBL[mo];if(!lbl)return null;
+  const yr=m[2]||( m[3]?(m[3].length===4?m[3]:'20'+m[3].slice(-2)):'' );
+  return yr?`${lbl} ${yr}`:lbl;
+}
+
+function parseFile(txt){
+  const rows=[];
+  for(const line of txt.split('\n')){
+    const p=line.split('\t');if(p.length<9)continue;
+    const plant=(p[2]||'').trim(),mat=(p[4]||'').trim();
+    if(!plant||plant==='ValA'||plant==='*')continue;
+    if(!mat||mat.length<4)continue;
+    if(/^\d/.test(plant))continue;
+    const stock=pn(p[6]),unit=(p[7]||'').trim(),value=pn(p[8]);
+    if(!stock&&!value)continue;
+    const cat=CAT_MAP[mat]||'Övrigt';
+    const ratio=PURE_CAT[mat]??0;
+    rows.push({plant,mat,desc:(p[5]||'').trim(),stock,unit,value,cat,ratio});
+  }
+  return rows;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// AGGREGATE
+// ═══════════════════════════════════════════════════════════════
+function aggregate(rows){
+  const cats={};
+  for(const c of[...CATEGORIES,'Övrigt'])cats[c]={stockTO:0,pureCatTO:0,value:0};
+  for(const r of rows){
+    const c=cats[r.cat]||(cats[r.cat]={stockTO:0,pureCatTO:0,value:0});
+    if(r.unit==='TO'){c.stockTO+=r.stock;c.pureCatTO+=r.stock*r.ratio}
+    c.value+=r.value;
+  }
+  let totTO=0,totVal=0,totPC=0;
+  for(const k of Object.keys(cats)){totTO+=cats[k].stockTO;totVal+=cats[k].value;}
+  // Pure Cat totalt = Katalysator + Mix (VOC exkluderas – redovisas separat)
+  totPC=(cats.Katalysator?.pureCatTO||0)+(cats.Mix?.pureCatTO||0);
+  const kmVal=(cats.Katalysator?.value||0)+(cats.Mix?.value||0);
+  const kmPC =(cats.Katalysator?.pureCatTO||0)+(cats.Mix?.pureCatTO||0);
+  return{cats,totTO,totVal,totPC,kmVal,kmPC};
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SORT MONTHS
+// ═══════════════════════════════════════════════════════════════
+function keyYear(k){const p=k.split(' ');return p[1]?parseInt(p[1].length===2?'20'+p[1]:p[1]):0}
+function keyMo(k){const lbl=k.split(' ')[0];return MONTH_ORD.indexOf(Object.entries(MONTH_LBL).find(([,v])=>v===lbl)?.[0]||'')}
+
+function sortMo(){
+  return Object.keys(S.months).sort((a,b)=>keyYear(a)*100+keyMo(a)-(keyYear(b)*100+keyMo(b)));
+}
+
+function allYears(){return[...new Set(sortMo().map(keyYear).filter(y=>y>0))].sort()}
+
+function prevMo(){const ms=sortMo(),i=ms.indexOf(S.sel);return i>0?ms[i-1]:null}
+
+function dlt(v,pv){if(!pv||pv===0)return null;return((v-pv)/Math.abs(pv)*100).toFixed(1)}
+
+// ═══════════════════════════════════════════════════════════════
+// FORMAT
+// ═══════════════════════════════════════════════════════════════
+const fTO  =v=>v.toLocaleString('sv-SE',{minimumFractionDigits:1,maximumFractionDigits:1});
+const fSEK =v=>Math.round(v).toLocaleString('sv-SE');
+const fMSEK=v=>(v/1e6).toLocaleString('sv-SE',{minimumFractionDigits:1,maximumFractionDigits:1});
+const fPct =v=>(v*100).toFixed(1)+'%';
+
+// ═══════════════════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════════════════
+function render(){
+  const months=sortMo();
+  const{agg}=S.months[S.sel];
+  const prev=prevMo();
+  const pa=prev?S.months[prev]?.agg:null;
+
+  function dH(v,pv,inv=false){
+    const d=dlt(v,pv);if(d===null)return'';
+    const up=inv?parseFloat(d)<0:parseFloat(d)>=0;
+    const s=up?'▲':'▼',c=up?'up':'dn';
+    return`<div class="kdelta ${c}">${s} ${Math.abs(d)}% vs ${prev}</div>`;
+  }
+
+  // Unmapped materials check
+  const unm=[...new Set(S.months[S.sel].rows.filter(r=>r.cat==='Övrigt').map(r=>r.mat))];
+  // Unconfirmed ratios in use
+  const unc=[...new Set(S.months[S.sel].rows.filter(r=>UNCONFIRMED.has(r.mat)&&r.stock>0).map(r=>r.mat))];
+
+  const years=allYears();
+  const visMonths=S.yr?months.filter(m=>keyYear(m)===S.yr):months;
+
+  const html=`
+    ${years.length>=1?`<div class="mtabs" style="margin-bottom:8px">
+      ${years.map(y=>`<div class="mtab${y===S.yr?' active':''}" onclick="selYr(${y})" style="font-weight:700">${y}</div>`).join('')}
+      <div class="mtab${!S.yr?' active':''}" onclick="selYr(null)" style="font-size:12px">Alla år</div>
+    </div>`:''}
+    <div class="mtabs">${visMonths.map(m=>`<div class="mtab${m===S.sel?' active':''}" onclick="selMo('${m}')">${m.split(' ')[0]}</div>`).join('')}</div>
+
+    <div class="krow">
+      <div class="kcard" style="--acc:#1E293B">
+        <div class="klbl">Total lagervärde</div>
+        <div class="kval">${fMSEK(agg.totVal)}</div>
+        <div class="kunit">MSEK</div>
+        ${dH(agg.totVal,pa?.totVal)}
+      </div>
+      <div class="kcard" style="--acc:#1E293B">
+        <div class="klbl">Total lager</div>
+        <div class="kval">${fTO(agg.totTO)}</div>
+        <div class="kunit">Ton (TO)</div>
+        ${dH(agg.totTO,pa?.totTO)}
+      </div>
+      <div class="kcard" style="--acc:#0EA5E9">
+        <div class="klbl">⭐ Pure Cat totalt (Kat+Mix)</div>
+        <div class="kval">${fTO(agg.totPC)}</div>
+        <div class="kunit">Ton ren kat (VOC exkl.)</div>
+        ${dH(agg.totPC,pa?.totPC)}
+      </div>
+      <div class="kcard" style="--acc:#2563EB">
+        <div class="klbl">Pure Cat – Katalysator</div>
+        <div class="kval">${fTO(agg.cats.Katalysator?.pureCatTO||0)}</div>
+        <div class="kunit">Ton (100% ren)</div>
+        ${dH(agg.cats.Katalysator?.pureCatTO,pa?.cats.Katalysator?.pureCatTO)}
+      </div>
+      <div class="kcard" style="--acc:#059669">
+        <div class="klbl">Pure Cat – i Mix</div>
+        <div class="kval">${fTO(agg.cats.Mix?.pureCatTO||0)}</div>
+        <div class="kunit">Ton (kat-andel i mix)</div>
+        ${dH(agg.cats.Mix?.pureCatTO,pa?.cats.Mix?.pureCatTO)}
+      </div>
+      <div class="kcard" style="--acc:#D97706">
+        <div class="klbl">Kat + Mix värde</div>
+        <div class="kval">${fMSEK(agg.kmVal)}</div>
+        <div class="kunit">MSEK</div>
+        ${dH(agg.kmVal,pa?.kmVal)}
+      </div>
+    </div>
+
+    <div class="crow">
+      <div class="ccard">
+        <div class="ctitle">Lagervärde per kategori – ${S.sel}</div>
+        <div class="cwrap"><canvas id="cpie"></canvas></div>
+      </div>
+      <div class="ccard">
+        <div class="ctitle">Trend – Pure Cat lager (TO) per kategori</div>
+        <div class="cwrap"><canvas id="ctrend"></canvas></div>
+      </div>
+    </div>
+
+    <div class="tcard">
+      <div class="ctitle">Sammanställning per kategori – ${S.sel}</div>
+      <table>
+        <thead><tr>
+          <th>Kategori</th>
+          <th class="num">Lager (TO)</th>
+          <th class="num">Pure Cat (TO)</th>
+          <th class="num">Pure Cat %</th>
+          <th class="num">Lagervärde (SEK)</th>
+          <th class="num">Andel av värde</th>
+        </tr></thead>
+        <tbody>
+          ${[...CATEGORIES,'Övrigt'].filter(c=>(agg.cats[c]?.value||0)>0).map(c=>{
+            const d=agg.cats[c];
+            const pcpct=d.stockTO>0?(d.pureCatTO/d.stockTO*100).toFixed(1):'—';
+            const vpct=(d.value/agg.totVal*100).toFixed(1);
+            return`<tr>
+              <td><span class="dot" style="background:${CS[c].c}"></span>${CS[c].lbl}</td>
+              <td class="num">${fTO(d.stockTO)}</td>
+              <td class="num"><strong>${fTO(d.pureCatTO)}</strong></td>
+              <td class="num">${pcpct}%</td>
+              <td class="num">${fSEK(d.value)}</td>
+              <td class="num">${vpct}%</td>
+            </tr>`;
+          }).join('')}
+          <tr class="tot">
+            <td><strong>Totalt</strong></td>
+            <td class="num"><strong>${fTO(agg.totTO)}</strong></td>
+            <td class="num"><strong>${fTO(agg.totPC)}</strong></td>
+            <td class="num"><strong>${agg.totTO>0?(agg.totPC/agg.totTO*100).toFixed(1):'0'}%</strong></td>
+            <td class="num"><strong>${fSEK(agg.totVal)}</strong></td>
+            <td class="num"><strong>100%</strong></td>
+          </tr>
+        </tbody>
+      </table>
+      ${unm.length?`<div class="unmap">⚠ Ej mappade material (visas som Övrigt): ${unm.join(', ')}</div>`:''}
+      ${unc.length?`<div class="unmap" style="background:#EFF6FF;border-color:#93C5FD">ℹ Pure Cat-ratios ej bekräftade för: ${unc.join(', ')} – verifiera mot mappningstabell</div>`:''}
+    </div>
+
+    <!-- GROUPED DETAIL TABLE -->
+    <div class="togbtn" onclick="tog(this)">
+      <span class="chev">▶</span>
+      <span>Visa detaljerat materialregister – ${S.sel}</span>
+    </div>
+    <div class="togbody">
+      <div class="tcard" style="margin-top:4px">
+        ${buildDetail(S.months[S.sel].rows)}
+      </div>
+    </div>
+
+    <!-- RATIO TABLE -->
+    <div class="ratio-section">
+      <div class="togbtn" onclick="tog(this)">
+        <span class="chev">▶</span>
+        <span>📋 Visa/kontrollera Pure Cat-ratios (mappningstabell)</span>
+      </div>
+      <div class="togbody">
+        <div class="tcard" style="margin-top:4px">
+          ${buildRatioTable()}
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('app').innerHTML=html;
+  renderPie(agg);
+  renderTrend(months);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// GROUPED DETAIL TABLE
+// ═══════════════════════════════════════════════════════════════
+function buildDetail(rows){
+  // Aggregate per material
+  const byMat={};
+  for(const r of rows){
+    if(!byMat[r.mat])byMat[r.mat]={desc:r.desc,cat:r.cat,ratio:r.ratio,stockTO:0,value:0};
+    if(r.unit==='TO')byMat[r.mat].stockTO+=r.stock;
+    byMat[r.mat].value+=r.value;
+  }
+
+  const grouped={};
+  for(const[mat,d]of Object.entries(byMat)){
+    if(!grouped[d.cat])grouped[d.cat]=[];
+    grouped[d.cat].push({mat,...d});
+  }
+
+  // Sort within each group: for Mix sort by ratio desc; others by value desc
+  const catOrder=[...CATEGORIES,'Övrigt'];
+  let html=`<div style="margin-bottom:12px;display:flex;align-items:center;gap:8px">
+    <input id="detail-search" type="text" placeholder="🔍 Sök artikel..." oninput="filterDetail(this.value)"
+      style="padding:7px 12px;border:1.5px solid var(--bdr);border-radius:7px;font-size:13px;width:240px;outline:none;transition:border-color .15s"
+      onfocus="this.style.borderColor='#3B82F6'" onblur="this.style.borderColor='var(--bdr)'">
+    <span id="detail-count" style="font-size:12px;color:var(--mut)"></span>
+  </div>
+  <table id="detail-tbl">
+    <thead><tr>
+      <th>Material</th><th>Beskrivning</th><th>Kategori</th>
+      <th class="num">Pure Cat %</th>
+      <th class="num">Lager (TO)</th>
+      <th class="num">Pure Cat (TO)</th>
+      <th class="num">Lagervärde (SEK)</th>
+    </tr></thead><tbody>`;
+
+  for(const cat of catOrder){
+    const mats=grouped[cat];if(!mats||!mats.length)continue;
+    const sorted=cat==='Mix'
+      ?mats.sort((a,b)=>b.ratio-a.ratio)
+      :mats.sort((a,b)=>b.value-a.value);
+    const grpTO=mats.reduce((s,m)=>s+m.stockTO,0);
+    const grpPC=mats.reduce((s,m)=>s+m.stockTO*m.ratio,0);
+    const grpVal=mats.reduce((s,m)=>s+m.value,0);
+    const st=CS[cat]||CS.Övrigt;
+
+    html+=`<tr class="grp-hdr">
+      <td colspan="4"><span class="dot" style="background:${st.c}"></span>${st.lbl}</td>
+      <td class="num">${fTO(grpTO)}</td>
+      <td class="num"><strong>${fTO(grpPC)}</strong></td>
+      <td class="num">${fSEK(grpVal)}</td>
+    </tr>`;
+
+    for(const m of sorted){
+      const pc=m.stockTO*m.ratio;
+      const unc=UNCONFIRMED.has(m.mat)?'<span class="warn" title="Ratio ej bekräftad">*</span>':'';
+      html+=`<tr data-mat="${m.mat.toLowerCase()} ${(m.desc||'').toLowerCase()}">
+        <td><code>${m.mat}</code></td>
+        <td style="color:var(--mut);font-size:12px">${m.desc}</td>
+        <td></td>
+        <td class="num">${m.ratio>0?fPct(m.ratio):'—'} ${unc}</td>
+        <td class="num">${fTO(m.stockTO)}</td>
+        <td class="num">${pc>0?fTO(pc):'—'}</td>
+        <td class="num">${fSEK(m.value)}</td>
+      </tr>`;
+    }
+  }
+  html+='</tbody></table><p class="ratio-note">* = Pure Cat-ratio ej bekräftad mot mappningstabell – kontrollera och justera PURE_CAT-objektet i HTML-filen</p>';
+  return html;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RATIO REFERENCE TABLE
+// ═══════════════════════════════════════════════════════════════
+function buildRatioTable(){
+  const mixMats=Object.entries(PURE_CAT).filter(([mat])=>CAT_MAP[mat]==='Mix').sort((a,b)=>b[1]-a[1]);
+  let html=`<table>
+    <thead><tr>
+      <th>Materialkod</th><th>Beskrivning</th>
+      <th class="num">Ratio (denominator)</th>
+      <th class="num">Andel ren kat</th>
+      <th>Status</th>
+    </tr></thead><tbody>`;
+  // Pure cat header
+  html+=`<tr class="grp-hdr"><td colspan="5"><span class="dot" style="background:#2563EB"></span>Katalysator (ren) – alltid 100%</td></tr>`;
+  for(const[mat,r]of Object.entries(PURE_CAT).filter(([m])=>CAT_MAP[m]==='Katalysator')){
+    html+=`<tr><td><code>${mat}</code></td><td style="font-size:12px;color:var(--mut)">${getDesc(mat)}</td><td class="num">1000</td><td class="num">100.0%</td><td>✓</td></tr>`;
+  }
+  html+=`<tr class="grp-hdr"><td colspan="5"><span class="dot" style="background:#059669"></span>Mix – andel ren kat (verifiera!)</td></tr>`;
+  for(const[mat,r]of mixMats){
+    const conf=!UNCONFIRMED.has(mat);
+    html+=`<tr>
+      <td><code>${mat}</code></td>
+      <td style="font-size:12px;color:var(--mut)">${getDesc(mat)}</td>
+      <td class="num">${Math.round(r*1000)}</td>
+      <td class="num">${fPct(r)}</td>
+      <td>${conf?'✓ bekräftad':'<span class="warn">⚠ kontrollera</span>'}</td>
+    </tr>`;
+  }
+  html+=`</tbody></table>
+    <p class="ratio-note">Justera rationerna i PURE_CAT-objektet högst upp i HTML-filen om värden avviker från mappningstabellen.</p>`;
+  return html;
+}
+
+function getDesc(mat){
+  // Find desc from latest loaded data
+  for(const mo of Object.values(S.months)){
+    const r=mo.rows.find(r=>r.mat===mat);
+    if(r)return r.desc;
+  }
+  return'';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CHARTS
+// ═══════════════════════════════════════════════════════════════
+function renderPie(agg){
+  if(cPie)cPie.destroy();
+  const cats=[...CATEGORIES,'Övrigt'].filter(c=>(agg.cats[c]?.value||0)>0);
+  cPie=new Chart(document.getElementById('cpie').getContext('2d'),{
+    type:'doughnut',
+    data:{
+      labels:cats.map(c=>CS[c].lbl),
+      datasets:[{data:cats.map(c=>agg.cats[c].value),backgroundColor:cats.map(c=>CS[c].c),borderWidth:2,borderColor:'#fff'}],
+    },
+    options:{responsive:true,maintainAspectRatio:false,cutout:'58%',
+      plugins:{
+        legend:{position:'bottom',labels:{font:{size:11},padding:10,usePointStyle:true}},
+        tooltip:{callbacks:{label:ctx=>` ${ctx.label}: ${fMSEK(ctx.raw)} MSEK`}},
+      },
+    },
+  });
+}
+
+function renderTrend(months){
+  if(cTrend)cTrend.destroy();
+  const cats=['Katalysator','Mix'];
+  const datasets=[
+    ...cats.map(cat=>({
+      label:CS[cat].lbl,
+      data:months.map(m=>+(S.months[m]?.agg.cats[cat]?.pureCatTO||0).toFixed(1)),
+      borderColor:CS[cat].c,
+      backgroundColor:CS[cat].c+'20',
+      tension:.35,pointRadius:4,fill:false,
+    })),
+    {
+      label:'Pure Cat Totalt',
+      data:months.map(m=>+(S.months[m]?.agg.totPC||0).toFixed(1)),
+      borderColor:'#0F172A',borderDash:[5,3],tension:.35,pointRadius:4,fill:false,
+    },
+  ];
+  cTrend=new Chart(document.getElementById('ctrend').getContext('2d'),{
+    type:'line',
+    data:{labels:months,datasets},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      scales:{
+        y:{beginAtZero:false,title:{display:true,text:'Ton Pure Cat',font:{size:11}},grid:{color:'#F1F5F9'},ticks:{font:{size:11}}},
+        x:{grid:{display:false},ticks:{font:{size:11}}},
+      },
+      plugins:{
+        legend:{position:'bottom',labels:{font:{size:11},padding:10,usePointStyle:true}},
+        tooltip:{callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.raw} TO`}},
+      },
+    },
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════════════
+function selMo(m){S.sel=m;render()}
+function selYr(y){
+  S.yr=y;
+  // Auto-select latest month within chosen year (or overall latest)
+  const months=sortMo();
+  const pool=y?months.filter(m=>keyYear(m)===y):months;
+  if(pool.length)S.sel=pool[pool.length-1];
+  render();
+}
+function tog(el){el.querySelector('.chev').classList.toggle('open');el.nextElementSibling.classList.toggle('open')}
+function setSt(msg,ok){document.getElementById('stxt').textContent=msg;document.getElementById('sdot').className=ok?'ok':''}
+
+function filterDetail(q){
+  const tbl=document.getElementById('detail-tbl');if(!tbl)return;
+  const term=q.trim().toLowerCase();
+  const rows=[...tbl.querySelectorAll('tbody tr')];
+  let visible=0,grpHdr=null,grpCount=0,grpVis=0;
+
+  const flushGrp=()=>{if(grpHdr)grpHdr.style.display=grpVis>0?'':'none'};
+
+  for(const tr of rows){
+    if(tr.classList.contains('grp-hdr')){
+      flushGrp();
+      grpHdr=tr;grpCount=0;grpVis=0;
+    } else {
+      grpCount++;
+      const match=!term||tr.dataset.mat?.includes(term);
+      tr.style.display=match?'':'none';
+      if(match){grpVis++;visible++;}
+    }
+  }
+  flushGrp();
+
+  const cnt=document.getElementById('detail-count');
+  if(cnt)cnt.textContent=term?`${visible} träff${visible!==1?'ar':''}`:''
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INDEXEDDB
+// ═══════════════════════════════════════════════════════════════
+function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('formox-wf2ops',1);r.onupgradeneeded=e=>e.target.result.createObjectStore('handles');r.onsuccess=e=>res(e.target.result);r.onerror=rej})}
+function idbPut(db,val,key){return new Promise((res,rej)=>{const tx=db.transaction('handles','readwrite');tx.objectStore('handles').put(val,key);tx.oncomplete=res;tx.onerror=rej})}
+function idbGet(db,key){return new Promise((res,rej)=>{const tx=db.transaction('handles','readonly');const r=tx.objectStore('handles').get(key);r.onsuccess=e=>res(e.target.result);r.onerror=rej})}
+
+window.addEventListener('load',async()=>{
+  document.getElementById('app').innerHTML=`<div class="empty"><div class="ico">📦</div><h2>WF2OPS Lagerrapport</h2><p>Klicka på <strong>Öppna datamapp</strong> och välj mappen med dina <code>wf2ops_*.txt</code>-filer. Rapporten hittar automatiskt alla månadsfilerna.</p></div>`;
+  try{
+    const db=await idbOpen();const dir=await idbGet(db,'dir');
+    if(dir){
+      const perm=await dir.requestPermission({mode:'read'});
+      if(perm==='granted'){dirHandle=dir;await loadDir(dir)}
+      else setSt('Klicka "Öppna datamapp" för att återansluta',false);
+    }
+  }catch(e){}
+});
+</script>
+</body>
+</html>
